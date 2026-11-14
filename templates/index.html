@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Syndex</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <h1>Syndex</h1>
+    <p>Your academic workload, organized.</p>
+
+    <h2>Add Assignment</h2>
+
+    <form action="/add" method="POST">
+        <input type="text" name="title" placeholder="Assignment name" required>
+        <input type="date" name="due_date" required>
+        <button type="submit">Add Task</button>
+    </form>
+
+    <h2>Assignment Calendar</h2>
+
+    <div class="calendar">
+
+        <div class="calendar-header">
+            <a href="{{ url_for('home',
+            year=previous_year,
+            month=previous_month) }}">&#10094; Previous</a>
+
+            <h3>{{ month_name }} {{ year }}</h3>
+
+            <a href="{{ url_for('home',
+            year=next_year,
+            month=next_month) }}">Next &#10095;</a>
+        </div>
+
+        <div class="calendar-grid">
+
+            {% for day_name in ["Sun", "Mon", "Tue", "Wed",
+            "Thu", "Fri", "Sat"] %}
+            <div class="calendar-day-name">
+                {{ day_name }}
+            </div>
+            {% endfor %}
+
+            {% for week in weeks %}
+            {% for day in week %}
+
+            <div class="calendar-day
+                    {% if day.month != month %}other-month{% endif %}
+                    {% if day == today %}today{% endif %}">
+
+                <span class="day-number">
+                    {{ day.day }}
+                </span>
+
+                {% for task in
+                tasks_by_date.get(day.isoformat(), []) %}
+
+
+                <a class="calendar-task {% if task['status'] == 'Completed' %}completed{% endif %}"
+                    href="{{ url_for('edit_task', task_id=task['id']) }}">
+                    {{ task["title"] }}
+                </a>
+
+
+
+
+                {% endfor %}
+
+            </div>
+
+            {% endfor %}
+            {% endfor %}
+
+        </div>
+    </div>
+</body>
+
+</html>

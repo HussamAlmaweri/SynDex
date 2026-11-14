@@ -1,0 +1,129 @@
+body {
+    font-family: Arial, sans-serif;
+    background-color: #f4f6f9;
+    text-align: center;
+    margin-top: 100px;
+}
+
+h1 {
+    color: #2563eb;
+    font-size: 40px;
+}
+
+p {
+    color: #555;
+    font-size: 18px;
+}
+
+/* Monthly Calendar */
+
+.calendar {
+    max-width: 1100px;
+    margin: 30px auto;
+    padding: 20px;
+    background: white;
+    border-radius: 10px;
+}
+
+.calendar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.calendar-header a {
+    color: #2563eb;
+    text-decoration: none;
+    font-weight: bold;
+}
+
+.calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+}
+
+.calendar-day-name {
+    padding: 12px 4px;
+    font-weight: bold;
+    background: #e5e7eb;
+}
+
+.calendar-day {
+    min-height: 100px;
+    padding: 8px;
+    border: 1px solid #ddd;
+    text-align: left;
+    overflow-wrap: anywhere;
+}
+
+.day-number {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+}
+
+.other-month {
+    background: #f3f4f6;
+    color: #999;
+}
+
+.today {
+    border: 2px solid #2563eb;
+}
+
+.calendar-task {
+    background: #dbeafe;
+    color: #1e40af;
+    padding: 5px;
+    margin-bottom: 4px;
+    border-radius: 4px;
+    font-size: 12px;
+}
+.calendar-task {
+    display: block;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.calendar-task:hover {
+    background: #bfdbfe;
+}
+
+/* Assignment actions */
+
+.task-actions {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 15px;
+    margin-top: 25px;
+}
+
+.task-actions form {
+    margin: 0;
+}
+
+.task-actions button {
+    padding: 8px 12px;
+    cursor: pointer;
+}
+
+.task-actions a {
+    color: #2563eb;
+    text-decoration: none;
+}
+
+/* Completed assignments */
+
+.calendar-task.completed {
+    text-decoration: line-through;
+    background-color: #dcfce7;
+    color: #166534;
+    opacity: 0.75;
+}
+
+.calendar-task.completed:hover {
+    background-color: #bbf7d0;
+}
