@@ -11,13 +11,31 @@
 <body>
     <h1>Syndex</h1>
     <p>Your academic workload, organized.</p>
-
+    <a href="{{ url_for('study_schedule') }}">Study Scheduler</a>
     <h2>Add Assignment</h2>
 
     <form action="/add" method="POST">
         <input type="text" name="title" placeholder="Assignment name" required>
         <input type="date" name="due_date" required>
         <button type="submit">Add Task</button>
+
+        <label for="priority">Priority:</label>
+        <select name="priority" id="priority">
+            <option value="Low">Low</option>
+            <option value="Medium" selected>Medium</option>
+            <option value="High">High</option>
+        </select>
+
+        <label for="estimated_hours">Estimated Hours:</label>
+        <input type="number" name="estimated_hours" id="estimated_hours" min="0.5" step="0.5" value="1" required>
+    </form>
+
+    <h2>Import from Canvas</h2>
+
+    <form action="{{ url_for('import_canvas') }}" method="POST">
+        <input type="url" name="canvas_url" placeholder="Paste your Canvas Calendar Feed URL" required
+            style="width: 350px;">
+        <button type="submit">Import Assignments</button>
     </form>
 
     <h2>Assignment Calendar</h2>
@@ -60,21 +78,16 @@
                 tasks_by_date.get(day.isoformat(), []) %}
 
 
-                <a class="calendar-task {% if task['status'] == 'Completed' %}completed{% endif %}"
+
+                <a class="calendar-task priority-{{ task['priority']|lower }} {% if task['status'] == 'Completed' %}completed{% endif %}"
                     href="{{ url_for('edit_task', task_id=task['id']) }}">
                     {{ task["title"] }}
                 </a>
 
-
-
-
                 {% endfor %}
-
             </div>
-
             {% endfor %}
             {% endfor %}
-
         </div>
     </div>
 </body>

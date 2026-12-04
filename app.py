@@ -4,6 +4,11 @@ from datetime import date
 
 from flask import Flask, render_template, request, redirect, url_for
 from database import initialize_database, get_connection
+from urllib.request import urlopen, Request
+from urllib.parse import urlparse
+from urllib.error import URLError
+from canvas_importer import parse_canvas_calendar, save_canvas_assignments
+from study_scheduler import generate_study_schedule
 
 app = Flask(__name__)
 
@@ -25,9 +30,7 @@ def home():
     connection = get_connection()
     connection.row_factory = sqlite3.Row
 
-    tasks = connection.execute(
-        "SELECT * FROM tasks ORDER BY due_date"
-    ).fetchall()
+    tasks = connection.execute("SELECT * FROM tasks ORDER BY due_date").fetchall()
 
     connection.close()
 
@@ -61,9 +64,8 @@ def home():
         previous_month=previous_month,
         next_year=next_year,
         next_month=next_month,
-        today=today
+        today=today,
     )
-
 
 
 @app.route("/add", methods=["POST"])
@@ -72,10 +74,19 @@ def add_task():
     due_date = request.form["due_date"]
 
     connection = get_connection()
-    connection.execute(
-        "INSERT INTO tasks (title, due_date) VALUES (?, ?)",
-        (title, due_date)
+    cursor = connection.cursor()
+
+    priority = request.form.get("priority", "Medium")
+    estimated_hours = float(request.form.get("estimated_hours", 1))
+
+    cursor.execute(
+        """
+        INSERT INTO tasks (title, due_date, priority, estimated_hours)
+        VALUES (?, ?, ?, ?)
+    """,
+        (title, due_date, priority, estimated_hours),
     )
+
     connection.commit()
     connection.close()
 
@@ -87,8 +98,7 @@ def update_task(task_id):
     connection = get_connection()
 
     connection.execute(
-        "UPDATE tasks SET status = ? WHERE id = ?",
-        ("Completed", task_id)
+        "UPDATE tasks SET status = ? WHERE id = ?", ("Completed", task_id)
     )
 
     connection.commit()
@@ -101,10 +111,7 @@ def update_task(task_id):
 def delete_task(task_id):
     connection = get_connection()
 
-    connection.execute(
-        "DELETE FROM tasks WHERE id = ?",
-        (task_id,)
-    )
+    connection.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
 
     connection.commit()
     connection.close()
@@ -112,30 +119,30 @@ def delete_task(task_id):
     return redirect(url_for("home"))
 
 
-
 @app.route("/edit/<int:task_id>", methods=["GET", "POST"])
 def edit_task(task_id):
     connection = get_connection()
-    connection.row_factory = __import__("sqlite3").Row
+    connection.row_factory = sqlite3.Row
 
     if request.method == "POST":
         title = request.form["title"]
         due_date = request.form["due_date"]
-
+        priority = request.form.get("priority", "Medium")
+        estimated_hours = float(request.form.get("estimated_hours", 1))
         connection.execute(
-            "UPDATE tasks SET title = ?, due_date = ? WHERE id = ?",
-            (title, due_date, task_id)
+            """
+            UPDATE tasks
+            SET title = ?, due_date = ?, priority = ?, estimated_hours = ?
+            WHERE id = ?
+            """,
+            (title, due_date, priority, estimated_hours, task_id),
         )
-
         connection.commit()
         connection.close()
 
         return redirect(url_for("home"))
 
-    task = connection.execute(
-        "SELECT * FROM tasks WHERE id = ?",
-        (task_id,)
-    ).fetchone()
+    task = connection.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
 
     connection.close()
 
@@ -145,6 +152,83 @@ def edit_task(task_id):
     return render_template("edit.html", task=task)
 
 
+@app.route("/import-canvas", methods=["POST"])
+def import_canvas():
+    feed_url = request.form.get("canvas_url", "").strip()
+
+    parsed_url = urlparse(feed_url)
+
+    if (
+        parsed_url.scheme != "https"
+        or parsed_url.hostname != "canvas.umd.umich.edu"
+        or parsed_url.username is not None
+        or parsed_url.password is not None
+        or parsed_url.port not in (None, 443)
+    ):
+        return "Invalid Canvas calendar URL.", 400
+
+    try:
+        canvas_request = Request(feed_url, headers={"User-Agent": "Syndex/1.0"})
+
+        with urlopen(canvas_request, timeout=15) as response:
+            ics_data = response.read(5_000_001)
+
+        if len(ics_data) > 5_000_000:
+            return "Canvas calendar feed is too large.", 400
+
+        assignments = parse_canvas_calendar(ics_data)
+        added, updated = save_canvas_assignments(assignments)
+
+        return (
+            f"Canvas import complete! "
+            f"Added: {added}, Updated: {updated}. "
+            f'<a href="{url_for("home")}">Back to Calendar</a>'
+        )
+
+    except (URLError, ValueError) as error:
+        return "Could not import Canvas calendar. Check the URL and try again.", 400
+
+
+@app.route("/study-schedule", methods=["GET", "POST"])
+def study_schedule():
+    schedule = None
+    warnings = []
+    hours_per_day = 2
+
+    if request.method == "POST":
+        try:
+            hours_per_day = float(request.form["hours_per_day"])
+
+            if not 0 < hours_per_day <= 24:
+                raise ValueError("Invalid study hours")
+
+            connection = get_connection()
+            connection.row_factory = sqlite3.Row
+            tasks = connection.execute(
+                "SELECT * FROM tasks ORDER BY due_date"
+            ).fetchall()
+            connection.close()
+
+            schedule, warnings = generate_study_schedule(tasks, hours_per_day)
+
+        except ValueError:
+            warnings = ["Enter a valid number of study hours (0–24)."]
+
+    overdue_warnings = [
+        warning for warning in warnings if warning.endswith(" is overdue.")
+    ]
+
+    scheduling_warnings = [
+        warning for warning in warnings if not warning.endswith(" is overdue.")
+    ]
+
+    return render_template(
+        "study_schedule.html",
+        schedule=schedule,
+        overdue_warnings=overdue_warnings,
+        scheduling_warnings=scheduling_warnings,
+        hours_per_day=hours_per_day,
+    )
 
 
 if __name__ == "__main__":

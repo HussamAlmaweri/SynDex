@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Study Scheduler - Syndex</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+    <h1>Study Scheduler</h1>
+
+    <form method="POST">
+        <label for="hours_per_day">Available Study Hours Per Day:</label>
+        <input type="number" id="hours_per_day" name="hours_per_day" min="0.5" max="24" step="0.5"
+            value="{{ hours_per_day }}" required>
+        <button type="submit">Generate Schedule</button>
+    </form>
+
+
+    {% if schedule is not none %}
+    <h2>Your Study Schedule</h2>
+
+    {% if schedule %}
+    <table class="study-table">
+        <thead>
+            <tr>
+                <th>Date</th>
+                <th>Assignment</th>
+                <th>Study Hours</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for session in schedule %}
+            <tr>
+                <td>{{ session["date"] }}</td>
+                <td>{{ session["title"] }}</td>
+                <td>{{ session["hours"] }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <p>No study sessions could be scheduled.</p>
+    {% endif %}
+    {% endif %}
+
+
+
+    {% if scheduling_warnings %}
+    <details class="schedule-warnings">
+        <summary>
+            {{ scheduling_warnings|length }} scheduling warnings — click to view
+        </summary>
+        <ul>
+            {% for warning in scheduling_warnings %}
+            <li>{{ warning }}</li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+
+    {% if overdue_warnings %}
+    <details class="schedule-warnings">
+        <summary>
+            {{ overdue_warnings|length }} overdue assignments — click to view
+        </summary>
+        <ul>
+            {% for warning in overdue_warnings %}
+            <li>{{ warning }}</li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+
+
+    <p><a href="{{ url_for('home') }}">Back to Calendar</a></p>
+</body>
+
+</html>
