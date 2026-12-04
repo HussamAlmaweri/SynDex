@@ -10,3 +10,6 @@ __pycache__/
 
 # Environment variables and secrets
 .env
+
+# Private locak configuration
+.env

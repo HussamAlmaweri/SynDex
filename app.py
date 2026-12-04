@@ -1,7 +1,10 @@
 import calendar
 import sqlite3
-from datetime import date
+import os
+import threading
+import time
 
+from datetime import date
 from flask import Flask, render_template, request, redirect, url_for
 from database import initialize_database, get_connection
 from urllib.request import urlopen, Request
@@ -9,10 +12,53 @@ from urllib.parse import urlparse
 from urllib.error import URLError
 from canvas_importer import parse_canvas_calendar, save_canvas_assignments
 from study_scheduler import generate_study_schedule
+from dotenv import load_dotenv
 
 app = Flask(__name__)
-
+load_dotenv()
 initialize_database()
+
+
+def auto_sync_canvas():
+    feed_url = os.getenv("CANVAS_FEED_URL", "").strip()
+
+    if not feed_url:
+        return
+
+    parsed_url = urlparse(feed_url)
+
+    if (
+        parsed_url.scheme != "https"
+        or parsed_url.hostname != "canvas.umd.umich.edu"
+        or parsed_url.username is not None
+        or parsed_url.password is not None
+        or parsed_url.port not in (None, 443)
+    ):
+        print("Canvas auto-sync: invalid feed URL.")
+        return
+
+    try:
+        canvas_request = Request(feed_url, headers={"User-Agent": "Syndex/1.0"})
+
+        with urlopen(canvas_request, timeout=15) as response:
+            ics_data = response.read(5_000_001)
+
+        if len(ics_data) > 5_000_000:
+            raise ValueError("Canvas feed is too large.")
+
+        assignments = parse_canvas_calendar(ics_data)
+        added, updated = save_canvas_assignments(assignments)
+
+        print(f"Canvas auto-sync complete: " f"{added} added, {updated} updated.")
+
+    except Exception as error:
+        print(f"Canvas auto-sync failed: {type(error).__name__}")
+
+
+def canvas_sync_loop():
+    while True:
+        auto_sync_canvas()
+        time.sleep(24 * 60 * 60)
 
 
 @app.route("/")
@@ -232,4 +278,8 @@ def study_schedule():
 
 
 if __name__ == "__main__":
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        sync_thread = threading.Thread(target=canvas_sync_loop, daemon=True)
+        sync_thread.start()
+
     app.run(debug=True)
