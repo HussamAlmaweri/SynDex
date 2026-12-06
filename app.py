@@ -19,6 +19,18 @@ load_dotenv()
 initialize_database()
 
 
+def return_to_calendar():
+    value = request.form.get("return_to", "")
+    try:
+        year, month = map(int, value.split("-"))
+        if 1 <= year <= 9999 and 1 <= month <= 12:
+            return redirect(url_for("home", year=year, month=month))
+    except (ValueError, TypeError):
+        pass
+
+    return redirect(url_for("home"))
+
+
 def auto_sync_canvas():
     feed_url = os.getenv("CANVAS_FEED_URL", "").strip()
 
@@ -80,6 +92,21 @@ def home():
 
     connection.close()
 
+    total_tasks = len(tasks)
+
+    completed_tasks = sum(1 for task in tasks if task["status"] == "Completed")
+
+    remaining_tasks = total_tasks - completed_tasks
+    upcoming_tasks = [
+        task
+        for task in tasks
+        if task["status"] != "Completed" and task["due_date"] >= today.isoformat()
+    ][:5]
+
+    progress_percentage = (
+        round((completed_tasks / total_tasks) * 100) if total_tasks > 0 else 0
+    )
+
     # Organize assignments by due date
     tasks_by_date = {}
 
@@ -100,6 +127,11 @@ def home():
 
     return render_template(
         "index.html",
+        upcoming_tasks=upcoming_tasks,
+        total_tasks=total_tasks,
+        completed_tasks=completed_tasks,
+        remaining_tasks=remaining_tasks,
+        progress_percentage=progress_percentage,
         tasks=tasks,
         tasks_by_date=tasks_by_date,
         weeks=weeks,
@@ -150,7 +182,7 @@ def update_task(task_id):
     connection.commit()
     connection.close()
 
-    return redirect(url_for("home"))
+    return return_to_calendar()
 
 
 @app.route("/delete/<int:task_id>", methods=["POST"])
@@ -162,7 +194,7 @@ def delete_task(task_id):
     connection.commit()
     connection.close()
 
-    return redirect(url_for("home"))
+    return return_to_calendar()
 
 
 @app.route("/edit/<int:task_id>", methods=["GET", "POST"])
@@ -186,7 +218,7 @@ def edit_task(task_id):
         connection.commit()
         connection.close()
 
-        return redirect(url_for("home"))
+        return return_to_calendar()
 
     task = connection.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
 

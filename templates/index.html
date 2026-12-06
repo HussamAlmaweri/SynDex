@@ -12,6 +12,56 @@
     <h1>Syndex</h1>
     <p>Your academic workload, organized.</p>
     <a href="{{ url_for('study_schedule') }}">Study Scheduler</a>
+
+    <section class="progress-section">
+        <h2>Assignment Progress</h2>
+
+        <div class="progress-stats">
+            <div>
+                <strong>{{ total_tasks }}</strong>
+                <span>Total Assignments</span>
+            </div>
+
+            <div>
+                <strong>{{ completed_tasks }}</strong>
+                <span>Completed</span>
+            </div>
+
+            <div>
+                <strong>{{ remaining_tasks }}</strong>
+                <span>Remaining</span>
+            </div>
+        </div>
+
+        <div class="progress-bar">
+            <div class="progress-fill" style="width: {{ progress_percentage }}%;">
+            </div>
+        </div>
+
+        <p>{{ progress_percentage }}% Complete</p>
+    </section>
+
+
+    <section class="upcoming-section">
+        <h2>Upcoming Assignments</h2>
+
+        {% if upcoming_tasks %}
+        <ul>
+            {% for task in upcoming_tasks %}
+            <li>
+                <a href="{{ url_for('edit_task', task_id=task['id'], year=year, month=month) }}">
+                    {{ task["title"] }}
+                </a>
+                — Due: {{ task["due_date"] }}
+                — Priority: {{ task["priority"] }}
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p>No upcoming assignments!</p>
+        {% endif %}
+    </section>
+
     <h2>Add Assignment</h2>
 
     <form action="/add" method="POST">
@@ -80,7 +130,7 @@
 
 
                 <a class="calendar-task priority-{{ task['priority']|lower }} {% if task['status'] == 'Completed' %}completed{% endif %}"
-                    href="{{ url_for('edit_task', task_id=task['id']) }}">
+                    href="{{ url_for('edit_task', task_id=task['id'], year=year, month=month) }}">
                     {{ task["title"] }}
                 </a>
 
