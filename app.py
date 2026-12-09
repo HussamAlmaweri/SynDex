@@ -5,7 +5,7 @@ import threading
 import time
 
 from datetime import date
-from flask import Flask, render_template, request, redirect, url_for
+from flask import Flask, render_template, request, redirect, url_for, session
 from database import initialize_database, get_connection
 from urllib.request import urlopen, Request
 from urllib.parse import urlparse
@@ -13,9 +13,15 @@ from urllib.error import URLError
 from canvas_importer import parse_canvas_calendar, save_canvas_assignments
 from study_scheduler import generate_study_schedule
 from dotenv import load_dotenv
+from supabase_client import get_supabase
+from flask_session import Session
 
 app = Flask(__name__)
 load_dotenv()
+app.config["SECRET_KEY"] = os.environ["FLASK_SECRET_KEY"]
+app.config["SESSION_TYPE"] = "filesystem"
+app.config["SESSION_PERMANENT"] = False
+Session(app)
 initialize_database()
 
 
@@ -71,6 +77,14 @@ def canvas_sync_loop():
     while True:
         auto_sync_canvas()
         time.sleep(24 * 60 * 60)
+
+
+@app.before_request
+def require_login():
+    public_routes = {"login", "signup", "static"}
+
+    if request.endpoint not in public_routes and "user_id" not in session:
+        return redirect(url_for("login"))
 
 
 @app.route("/")
@@ -307,6 +321,58 @@ def study_schedule():
         scheduling_warnings=scheduling_warnings,
         hours_per_day=hours_per_day,
     )
+
+
+@app.route("/signup", methods=["GET", "POST"])
+def signup():
+    if request.method == "POST":
+        email = request.form["email"].strip()
+        password = request.form["password"]
+
+        try:
+            supabase = get_supabase()
+            supabase.auth.sign_up({"email": email, "password": password})
+
+            return (
+                "Signup request submitted. " "Check your email for a confirmation link."
+            )
+
+        except Exception:
+            return "Signup failed. Please check your information and try again.", 400
+
+    return render_template("signup.html")
+
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    if request.method == "POST":
+        email = request.form["email"].strip()
+        password = request.form["password"]
+
+        try:
+            supabase = get_supabase()
+
+            response = supabase.auth.sign_in_with_password(
+                {"email": email, "password": password}
+            )
+
+            if response.user and response.session:
+                session.clear()
+                session["user_id"] = response.user.id
+
+                return redirect(url_for("home"))
+
+        except Exception as error:
+            print(f"Login error: {type(error).__name__} - {error}")
+            return "Login failed. Check the Flask terminal.", 401
+
+    return render_template("login.html")
+
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
 
 
 if __name__ == "__main__":

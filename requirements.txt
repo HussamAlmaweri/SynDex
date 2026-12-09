@@ -1,3 +1,5 @@
 Flask
 icalendar
 python-dotenv
+supabase
+Flask-Session

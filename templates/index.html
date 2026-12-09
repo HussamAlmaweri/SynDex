@@ -12,7 +12,9 @@
     <h1>Syndex</h1>
     <p>Your academic workload, organized.</p>
     <a href="{{ url_for('study_schedule') }}">Study Scheduler</a>
-
+    <form action="{{ url_for('logout') }}" method="POST">
+        <button type="submit">Log Out</button>
+    </form>
     <section class="progress-section">
         <h2>Assignment Progress</h2>
 

@@ -13,3 +13,6 @@ __pycache__/
 
 # Private locak configuration
 .env
+
+# Ignore generated session data
+flask_session/
